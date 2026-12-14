@@ -1,0 +1,28 @@
+ETAPA 7 — ESPUMA DE CONTATO
+
+Objetivo
+Criar espuma irregular na borda de objetos que encontram a superfície da água.
+
+O que foi adicionado ao shader
+- Detecção de bordas por diferenças de profundidade entre pixels vizinhos.
+- Máscara de proximidade da superfície para limitar a espuma à região de contato.
+- Ruído procedural animado para quebrar a borda e evitar um contorno perfeitamente uniforme.
+- Cor independente para a espuma de contato.
+
+Controles do material
+- Contact Foam Amount: intensidade geral (usa Intersection Foam Amount).
+- Contact Foam Color: cor da espuma de contato; padrão azul muito claro.
+- Contact Foam Edge Width: sensibilidade da detecção de borda.
+- Contact Foam Edge Softness: suavidade da transição.
+- Contact Foam Depth Range: distância máxima da superfície para considerar o contato.
+- Contact Foam Texture Scale: escala do padrão procedural.
+- Contact Foam Breakup: irregularidade/fragmentação da espuma.
+- Contact Foam Drift Speed: velocidade de movimento do padrão.
+
+Configuração necessária
+No URP, habilite Depth Texture e Opaque Texture no Renderer/URP Asset usado pela câmera.
+A espuma depende da Depth Texture e a refração da Opaque Texture.
+
+Observação
+O efeito usa ruído procedural; não precisa importar imagens externas.
+A aparência final depende da malha, da câmera, da configuração de profundidade e do teste no Unity.

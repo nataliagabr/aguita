@@ -27,7 +27,14 @@ Shader "Custom/CartoonPoolWater_URP"
         _CausticWidth("Caustic Line Width", Range(0.01,0.3)) = 0.075
         _CausticSoftness("Caustic Softness", Range(0.01,0.4)) = 0.12
         _CausticColor("Caustic Light Color", Color) = (0.48,0.88,1,1)
-        _IntersectionFoam("Intersection Foam", Range(0,1)) = 0.8
+        _IntersectionFoam("Intersection Foam Amount", Range(0,1)) = 0.85
+        _ContactFoamColor("Contact Foam Color", Color) = (0.88,0.98,1,1)
+        _ContactFoamWidth("Contact Foam Edge Width", Range(0.005,0.15)) = 0.025
+        _ContactFoamSoftness("Contact Foam Edge Softness", Range(0.005,0.2)) = 0.055
+        _ContactFoamDepth("Contact Foam Depth Range", Range(0.05,1.5)) = 0.42
+        _ContactFoamTextureScale("Contact Foam Texture Scale", Range(2,80)) = 34
+        _ContactFoamBreakup("Contact Foam Breakup", Range(0,1)) = 0.62
+        _ContactFoamSpeed("Contact Foam Drift Speed", Range(0,2)) = 0.28
         _Distortion("Refraction Distortion", Range(0,0.08)) = 0.018
         _RefractionStrength("Refraction Strength", Range(0,1)) = 0.72
         _RefractionDetail("Refraction Texture Detail", Range(1,50)) = 22
@@ -61,7 +68,9 @@ Shader "Custom/CartoonPoolWater_URP"
             float _WaveScale, _WaveSpeed, _WaveStrength, _SecondaryWaveStrength, _WaveDetail, _WaveDirection;
             float4 _CausticColor;
             float _CausticScale, _CausticStrength, _CausticSpeed, _CausticWidth, _CausticSoftness;
-            float4 _RefractionTint;
+            float4 _RefractionTint, _ContactFoamColor;
+            float _ContactFoamWidth, _ContactFoamSoftness, _ContactFoamDepth;
+            float _ContactFoamTextureScale, _ContactFoamBreakup, _ContactFoamSpeed;
             float _FoamAmount, _FoamThreshold, _FoamSoftness, _FoamTextureScale, _FoamBreakup, _FoamSpeed;
             float _IntersectionFoam, _Distortion, _Opacity;
             float _RefractionStrength, _RefractionDetail, _RefractionTintStrength, _RefractionDepthFade;
@@ -197,7 +206,29 @@ Shader "Custom/CartoonPoolWater_URP"
                 float3 refractedScene = lerp(sceneStraight, sceneBent, refractionMask);
                 refractedScene = lerp(refractedScene, refractedScene * _RefractionTint.rgb, _RefractionTintStrength * depthVisibility);
 
-                float contact = 1 - smoothstep(0.015, 0.22, depthGap);
+                // Detecta mudanças bruscas na profundidade ao redor do pixel.
+                // Essas descontinuidades indicam a silhueta de objetos próximos
+                // à superfície, onde a espuma de contato deve aparecer.
+                float2 depthPixel = 1.5 / _ScreenParams.xy;
+                float depthLeft = LinearEyeDepth(SampleSceneDepth(saturate(screenUV - float2(depthPixel.x, 0))), _ZBufferParams);
+                float depthRight = LinearEyeDepth(SampleSceneDepth(saturate(screenUV + float2(depthPixel.x, 0))), _ZBufferParams);
+                float depthDown = LinearEyeDepth(SampleSceneDepth(saturate(screenUV - float2(0, depthPixel.y))), _ZBufferParams);
+                float depthUp = LinearEyeDepth(SampleSceneDepth(saturate(screenUV + float2(0, depthPixel.y))), _ZBufferParams);
+                float depthEdge = max(max(abs(depthLeft - sceneDepth), abs(depthRight - sceneDepth)),
+                                      max(abs(depthDown - sceneDepth), abs(depthUp - sceneDepth)));
+                float contactEdge = smoothstep(_ContactFoamWidth,
+                                                _ContactFoamWidth + _ContactFoamSoftness,
+                                                depthEdge);
+                float contactNearSurface = 1 - smoothstep(0.025, _ContactFoamDepth, depthGap);
+                float contactTime = _Time.y * _ContactFoamSpeed;
+                float2 contactUV = uv * _ContactFoamTextureScale;
+                float contactNoiseA = noise21(contactUV + float2(contactTime * 0.3, -contactTime * 0.2));
+                float contactNoiseB = noise21(contactUV * 1.7 + float2(-contactTime * 0.16, contactTime * 0.24));
+                float contactNoise = contactNoiseA * 0.65 + contactNoiseB * 0.35;
+                float contactPattern = smoothstep(0.22 + _ContactFoamBreakup * 0.28,
+                                                   0.72 + _ContactFoamBreakup * 0.2,
+                                                   contactNoise);
+                float contact = contactEdge * contactNearSurface * lerp(1, contactPattern, _ContactFoamBreakup);
 
                 float causticTime = _Time.y * _CausticSpeed;
                 float2 causticUV = uv * _CausticScale;
@@ -218,7 +249,8 @@ Shader "Custom/CartoonPoolWater_URP"
                                              crestSignal);
                 crestFoam *= smoothstep(0.05, 0.45, waveSignal + 0.25);
                 float foam = crestFoam * _FoamAmount;
-                foam = max(foam, contact * _IntersectionFoam);
+                float contactFoam = saturate(contact * _IntersectionFoam);
+                foam = max(foam, contactFoam);
 
                 float foamTextureDetail = saturate((foamTexture - 0.34) * 1.8);
                 float3 foamTint = lerp(_FoamShadowColor.rgb, _FoamColor.rgb, foamTextureDetail);
@@ -227,6 +259,7 @@ Shader "Custom/CartoonPoolWater_URP"
                 float3 col = lerp(water, refractedScene, sceneMix);
                 col += caustic * _CausticColor.rgb;
                 col=lerp(col,foamTint,saturate(foam));
+                col=lerp(col,_ContactFoamColor.rgb,contactFoam);
                 col=MixFog(col,i.fog);
                 return half4(col,_Opacity);
             }
