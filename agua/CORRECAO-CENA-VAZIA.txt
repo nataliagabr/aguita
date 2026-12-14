@@ -1,0 +1,21 @@
+CORREÇÃO — CENA AGUITA
+
+A cena SampleScene estava apenas com os objetos padrão do template. O script de montagem estava guardado em outra pasta do repositório e não fazia parte do projeto "agua".
+
+Agora foi adicionado um inicializador automático em Assets/Scripts/AguitaSceneBootstrap.cs.
+Ao entrar em Play Mode, ele cria:
+- chão de areia e borda clara da piscina;
+- fundo azul;
+- superfície de água com malha subdividida (100 x 100), necessária para as ondas por vértice;
+- objeto de madeira, pedras e boia;
+- enquadramento da câmera e iluminação.
+
+COMO VER
+1. Abra a pasta "agua" no Unity Hub.
+2. Abra a cena Assets/Scenes/SampleScene.
+3. Aguarde a compilação dos scripts.
+4. Clique em Play. Os objetos serão criados durante a execução e aparecerão na Hierarchy sob "AGUITA - Pool Demo".
+
+Observação: os objetos são gerados em Play Mode, portanto não ficam gravados permanentemente na cena ao sair do Play Mode. O material usa o shader procedural quando ele estiver compilado; caso Shader.Find não o encontre, a água recebe um material azul simples de fallback.
+
+Ainda é necessário validar a execução no Unity 6000.5.5f1.
