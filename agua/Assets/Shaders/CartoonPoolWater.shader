@@ -27,12 +27,12 @@ Shader "Custom/CartoonPoolWater_URP"
         _CausticWidth("Caustic Line Width", Range(0.01,0.3)) = 0.075
         _CausticSoftness("Caustic Softness", Range(0.01,0.4)) = 0.12
         _CausticColor("Caustic Light Color", Color) = (0.48,0.88,1,1)
-        _IntersectionFoam("Intersection Foam Amount", Range(0,1)) = 0.85
+        _IntersectionFoam("Intersection Foam Amount", Range(0,1)) = 1
         _ContactFoamColor("Contact Foam Color", Color) = (0.88,0.98,1,1)
         _ContactFoamWidth("Contact Foam Edge Width", Range(0.005,0.15)) = 0.018
         _ContactFoamSoftness("Contact Foam Edge Softness", Range(0.005,0.2)) = 0.055
-        _ContactFoamDepth("Contact Foam Width / Depth Range", Range(0.05,1.5)) = 0.58
-        _ContactFoamTextureScale("Contact Foam Texture Scale", Range(2,80)) = 34
+        _ContactFoamDepth("Contact Foam Depth Range", Range(0.05,3)) = 1.5
+        _ContactFoamTextureScale("Contact Foam Texture Scale", Range(2,80)) = 26
         _ContactFoamBreakup("Contact Foam Breakup", Range(0,1)) = 0.62
         _ContactFoamSpeed("Contact Foam Drift Speed", Range(0,2)) = 0.28
         _Distortion("Refraction Distortion", Range(0,0.08)) = 0.018
@@ -206,39 +206,44 @@ Shader "Custom/CartoonPoolWater_URP"
                 float3 refractedScene = lerp(sceneStraight, sceneBent, refractionMask);
                 refractedScene = lerp(refractedScene, refractedScene * _RefractionTint.rgb, _RefractionTintStrength * depthVisibility);
 
-                // Detecta mudanças bruscas na profundidade ao redor do pixel.
-                // Essas descontinuidades indicam a silhueta de objetos próximos
-                // à superfície, onde a espuma de contato deve aparecer.
-                float2 depthPixel = 1.5 / _ScreenParams.xy;
-                float depthLeft = LinearEyeDepth(SampleSceneDepth(saturate(screenUV - float2(depthPixel.x, 0))), _ZBufferParams);
-                float depthRight = LinearEyeDepth(SampleSceneDepth(saturate(screenUV + float2(depthPixel.x, 0))), _ZBufferParams);
-                float depthDown = LinearEyeDepth(SampleSceneDepth(saturate(screenUV - float2(0, depthPixel.y))), _ZBufferParams);
-                float depthUp = LinearEyeDepth(SampleSceneDepth(saturate(screenUV + float2(0, depthPixel.y))), _ZBufferParams);
-                float depthEdge = max(max(abs(depthLeft - sceneDepth), abs(depthRight - sceneDepth)),
-                                      max(abs(depthDown - sceneDepth), abs(depthUp - sceneDepth)));
-                // A espuma nasce na faixa em que a profundidade atrás da água
-                // muda de quase zero para água mais profunda: é a linha de contato
-                // entre a superfície e a geometria submersa.
-                float contactNearSurface = 1 - smoothstep(0.012, _ContactFoamDepth, depthGap);
-                float contactEdge = smoothstep(_ContactFoamWidth,
-                                                _ContactFoamWidth + _ContactFoamSoftness,
-                                                depthEdge);
-                // Combina a faixa de profundidade com a silhueta do objeto.
-                // O termo da faixa evita que a espuma desapareça em malhas suaves,
-                // enquanto o contorno reforça a borda junto a pedras e objetos.
-                float contactBand = contactNearSurface * max(0.42, contactEdge);
+                // Espuma de contato em screen-space.
+                // Importante: a profundidade do pixel de água normalmente é o fundo
+                // da piscina. Por isso, procuramos a profundidade dos pixels VIZINHOS
+                // e comparamos com a profundidade da própria superfície da água.
+                // Assim a espuma aparece do lado da água junto à silhueta do objeto.
+                float2 px = 1.0 / _ScreenParams.xy;
+                float2 offsets[8] = {
+                    float2(2,0), float2(-2,0), float2(0,2), float2(0,-2),
+                    float2(5,0), float2(-5,0), float2(0,5), float2(0,-5)
+                };
+                float nearestSurfaceDelta = 1e6;
+                float depthEdge = 0.0;
+                [unroll]
+                for (int s = 0; s < 8; s++)
+                {
+                    float sampleDepthRaw = SampleSceneDepth(saturate(screenUV + offsets[s] * px));
+                    float sampleEyeDepth = LinearEyeDepth(sampleDepthRaw, _ZBufferParams);
+                    nearestSurfaceDelta = min(nearestSurfaceDelta, abs(sampleEyeDepth - surfaceDepth));
+                    depthEdge = max(depthEdge, abs(sampleEyeDepth - sceneDepth));
+                }
+
+                // A faixa fica ativa quando um pixel vizinho pertence a um objeto
+                // que está perto da altura da água. A largura é ajustável no material.
+                float contactNearSurface = 1.0 - smoothstep(0.06, _ContactFoamDepth, nearestSurfaceDelta);
+                float contactEdge = smoothstep(0.012, 0.10, depthEdge);
+                float contactBand = contactNearSurface * contactEdge;
+
                 float contactTime = _Time.y * _ContactFoamSpeed;
                 float2 contactUV = uv * _ContactFoamTextureScale;
                 float contactNoiseA = noise21(contactUV + float2(contactTime * 0.3, -contactTime * 0.2));
                 float contactNoiseB = noise21(contactUV * 1.7 + float2(-contactTime * 0.16, contactTime * 0.24));
                 float contactNoiseC = noise21(contactUV * 0.58 + float2(contactTime * 0.11, contactTime * 0.17));
                 float contactNoise = contactNoiseA * 0.48 + contactNoiseB * 0.34 + contactNoiseC * 0.18;
-                float contactPattern = smoothstep(0.28 + _ContactFoamBreakup * 0.18,
-                                                   0.78 + _ContactFoamBreakup * 0.12,
-                                                   contactNoise);
-                // Pequena pulsação para a espuma parecer viva, sem piscar.
-                float contactPulse = 0.88 + 0.12 * sin(_Time.y * 1.7 + contactNoise * 6.2831);
-                float contact = contactBand * lerp(1, contactPattern, _ContactFoamBreakup) * contactPulse;
+                float contactPattern = smoothstep(0.24, 0.72, contactNoise);
+                // Mantém uma base branca contínua e quebra apenas parte da borda.
+                float contactBroken = lerp(0.78, 1.0, contactPattern);
+                float contactPulse = 0.92 + 0.08 * sin(_Time.y * 1.7 + contactNoise * 6.2831);
+                float contact = contactBand * contactBroken * contactPulse;
 
                 float causticTime = _Time.y * _CausticSpeed;
                 float2 causticUV = uv * _CausticScale;
