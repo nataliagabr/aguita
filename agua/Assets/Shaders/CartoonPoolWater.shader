@@ -206,44 +206,54 @@ Shader "Custom/CartoonPoolWater_URP"
                 float3 refractedScene = lerp(sceneStraight, sceneBent, refractionMask);
                 refractedScene = lerp(refractedScene, refractedScene * _RefractionTint.rgb, _RefractionTintStrength * depthVisibility);
 
-                // Espuma de contato em screen-space.
-                // Importante: a profundidade do pixel de água normalmente é o fundo
-                // da piscina. Por isso, procuramos a profundidade dos pixels VIZINHOS
-                // e comparamos com a profundidade da própria superfície da água.
-                // Assim a espuma aparece do lado da água junto à silhueta do objeto.
+                // Espuma de arrebentacao no contato com objetos.
+                // Procuramos silhuetas proximas em varias direcoes e distancias.
+                // A largura acompanha a resolucao; o ruido animado quebra a faixa
+                // em linguas e pequenas manchas, como espuma chegando na areia.
                 float2 px = 1.0 / _ScreenParams.xy;
-                float2 offsets[8] = {
-                    float2(2,0), float2(-2,0), float2(0,2), float2(0,-2),
-                    float2(5,0), float2(-5,0), float2(0,5), float2(0,-5)
+                float maxFoamRadius = clamp(_ContactFoamWidth * _ScreenParams.y, 6.0, 30.0);
+                float2 contactDirs[8] = {
+                    float2(1,0), float2(-1,0), float2(0,1), float2(0,-1),
+                    normalize(float2(1,1)), normalize(float2(-1,1)),
+                    normalize(float2(1,-1)), normalize(float2(-1,-1))
                 };
-                float nearestSurfaceDelta = 1e6;
-                float depthEdge = 0.0;
+                float nearestContactEdge = 1000.0;
                 [unroll]
-                for (int s = 0; s < 8; s++)
+                for (int d = 0; d < 8; d++)
                 {
-                    float sampleDepthRaw = SampleSceneDepth(saturate(screenUV + offsets[s] * px));
-                    float sampleEyeDepth = LinearEyeDepth(sampleDepthRaw, _ZBufferParams);
-                    nearestSurfaceDelta = min(nearestSurfaceDelta, abs(sampleEyeDepth - surfaceDepth));
-                    depthEdge = max(depthEdge, abs(sampleEyeDepth - sceneDepth));
+                    [unroll]
+                    for (int r = 0; r < 3; r++)
+                    {
+                        float radius = maxFoamRadius * (0.34 + 0.33 * r);
+                        float2 sampleUV = saturate(screenUV + contactDirs[d] * px * radius);
+                        float sampleDepthRaw = SampleSceneDepth(sampleUV);
+                        float sampleEyeDepth = LinearEyeDepth(sampleDepthRaw, _ZBufferParams);
+                        float surfaceDelta = abs(sampleEyeDepth - surfaceDepth);
+                        float silhouetteDelta = abs(sampleEyeDepth - sceneDepth);
+
+                        // O vizinho precisa ser uma silhueta de objeto proxima
+                        // do nivel da agua, nao apenas o fundo da piscina.
+                        float nearWaterline = 1.0 - smoothstep(0.04, _ContactFoamDepth, surfaceDelta);
+                        float isObjectEdge = smoothstep(0.035, 0.16, silhouetteDelta);
+                        if (nearWaterline * isObjectEdge > 0.18)
+                            nearestContactEdge = min(nearestContactEdge, radius);
+                    }
                 }
 
-                // A faixa fica ativa quando um pixel vizinho pertence a um objeto
-                // que está perto da altura da água. A largura é ajustável no material.
-                float contactNearSurface = 1.0 - smoothstep(0.06, _ContactFoamDepth, nearestSurfaceDelta);
-                float contactEdge = smoothstep(0.012, 0.10, depthEdge);
-                float contactBand = contactNearSurface * contactEdge;
-
+                float contactBand = 1.0 - smoothstep(maxFoamRadius * 0.30,
+                                                     maxFoamRadius,
+                                                     nearestContactEdge);
                 float contactTime = _Time.y * _ContactFoamSpeed;
                 float2 contactUV = uv * _ContactFoamTextureScale;
-                float contactNoiseA = noise21(contactUV + float2(contactTime * 0.3, -contactTime * 0.2));
-                float contactNoiseB = noise21(contactUV * 1.7 + float2(-contactTime * 0.16, contactTime * 0.24));
-                float contactNoiseC = noise21(contactUV * 0.58 + float2(contactTime * 0.11, contactTime * 0.17));
-                float contactNoise = contactNoiseA * 0.48 + contactNoiseB * 0.34 + contactNoiseC * 0.18;
-                float contactPattern = smoothstep(0.24, 0.72, contactNoise);
-                // Mantém uma base branca contínua e quebra apenas parte da borda.
-                float contactBroken = lerp(0.78, 1.0, contactPattern);
-                float contactPulse = 0.92 + 0.08 * sin(_Time.y * 1.7 + contactNoise * 6.2831);
-                float contact = contactBand * contactBroken * contactPulse;
+                float contactNoiseA = noise21(contactUV + float2(contactTime * 0.42, -contactTime * 0.28));
+                float contactNoiseB = noise21(contactUV * 1.85 + float2(-contactTime * 0.24, contactTime * 0.31));
+                float contactNoiseC = noise21(contactUV * 0.62 + float2(contactTime * 0.15, contactTime * 0.19));
+                float contactNoise = contactNoiseA * 0.46 + contactNoiseB * 0.36 + contactNoiseC * 0.18;
+                float breakupLow = lerp(0.12, 0.34, _ContactFoamBreakup);
+                float breakupHigh = lerp(0.78, 0.58, _ContactFoamBreakup);
+                float foamIslands = smoothstep(breakupLow, breakupHigh, contactNoise);
+                float foamSwash = 0.82 + 0.18 * sin(_Time.y * 2.1 + contactNoiseA * 6.2831);
+                float contact = contactBand * lerp(0.22, 1.0, foamIslands) * foamSwash;
 
                 float causticTime = _Time.y * _CausticSpeed;
                 float2 causticUV = uv * _CausticScale;
