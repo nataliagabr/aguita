@@ -23,6 +23,11 @@ Shader "Custom/CartoonPoolWater_URP"
         _FoamAmount("Wave Foam Amount", Range(0,1)) = 0.42
         _IntersectionFoam("Intersection Foam", Range(0,1)) = 0.8
         _Distortion("Refraction Distortion", Range(0,0.08)) = 0.018
+        _RefractionStrength("Refraction Strength", Range(0,1)) = 0.72
+        _RefractionDetail("Refraction Texture Detail", Range(1,50)) = 22
+        _RefractionTint("Underwater Color Tint", Color) = (0.32,0.78,0.88,1)
+        _RefractionTintStrength("Tint Strength", Range(0,1)) = 0.22
+        _RefractionDepthFade("Depth Fade", Range(0.1,5)) = 1.4
         _Opacity("Opacity", Range(0.1,1)) = 0.96
     }
     SubShader
@@ -50,7 +55,9 @@ Shader "Custom/CartoonPoolWater_URP"
             float _WaveScale, _WaveSpeed, _WaveStrength, _SecondaryWaveStrength, _WaveDetail, _WaveDirection;
             float4 _CausticColor;
             float _CausticScale, _CausticStrength, _CausticSpeed, _CausticWidth, _CausticSoftness;
+            float4 _RefractionTint;
             float _FoamAmount, _IntersectionFoam, _Distortion, _Opacity;
+            float _RefractionStrength, _RefractionDetail, _RefractionTintStrength, _RefractionDepthFade;
             CBUFFER_END
 
             struct Attributes { float4 positionOS:POSITION; float2 uv:TEXCOORD0; };
@@ -158,12 +165,32 @@ Shader "Custom/CartoonPoolWater_URP"
                 water=lerp(water,_SurfaceHighlight.rgb,surfaceMask);
 
                 float2 screenUV=i.screenPos.xy/max(i.screenPos.w,0.0001);
-                float2 distortion=float2(n1-n2, n2-n1)*_Distortion;
-                float3 scene=SampleSceneColor(saturate(screenUV+distortion));
-                float sceneDepth=LinearEyeDepth(SampleSceneDepth(saturate(screenUV)),_ZBufferParams);
-                float surfaceDepth=LinearEyeDepth(i.screenPos.z/max(i.screenPos.w,0.0001),_ZBufferParams);
-                float depthGap=max(0,sceneDepth-surfaceDepth);
-                float contact=1-smoothstep(0.015,0.22,depthGap);
+
+                // Textura procedural em camadas: pequenas ondulações que quebram a imagem
+                // vista através da água, sem depender de arquivos de imagem externos.
+                float refractionNoiseA = noise21(uv * _RefractionDetail + float2(t * 0.31, -t * 0.22));
+                float refractionNoiseB = noise21(uv * (_RefractionDetail * 1.73) + float2(-t * 0.19, t * 0.27));
+                float2 refractionPattern = float2(
+                    (refractionNoiseA - 0.5) + (refractionNoiseB - 0.5) * 0.45,
+                    (refractionNoiseB - 0.5) - (refractionNoiseA - 0.5) * 0.45
+                );
+                float2 distortion = refractionPattern * _Distortion;
+
+                float rawSceneDepth = SampleSceneDepth(saturate(screenUV));
+                float sceneDepth = LinearEyeDepth(rawSceneDepth, _ZBufferParams);
+                float surfaceDepth = LinearEyeDepth(i.screenPos.z/max(i.screenPos.w,0.0001), _ZBufferParams);
+                float depthGap = max(0, sceneDepth - surfaceDepth);
+                float depthVisibility = saturate(depthGap / max(_RefractionDepthFade, 0.001));
+
+                float3 sceneStraight = SampleSceneColor(saturate(screenUV));
+                float3 sceneBentA = SampleSceneColor(saturate(screenUV + distortion));
+                float3 sceneBentB = SampleSceneColor(saturate(screenUV - distortion * 0.65));
+                float3 sceneBent = lerp(sceneBentA, sceneBentB, 0.35);
+                float refractionMask = saturate(_RefractionStrength * depthVisibility);
+                float3 refractedScene = lerp(sceneStraight, sceneBent, refractionMask);
+                refractedScene = lerp(refractedScene, refractedScene * _RefractionTint.rgb, _RefractionTintStrength * depthVisibility);
+
+                float contact = 1 - smoothstep(0.015, 0.22, depthGap);
 
                 float causticTime = _Time.y * _CausticSpeed;
                 float2 causticUV = uv * _CausticScale;
@@ -175,7 +202,8 @@ Shader "Custom/CartoonPoolWater_URP"
                 float foam=saturate((crest-0.55)*3.0)*_FoamAmount;
                 foam=max(foam,contact*_IntersectionFoam);
 
-                float3 col=lerp(water,scene,0.16);
+                float sceneMix = saturate(0.12 + refractionMask * 0.62);
+                float3 col = lerp(water, refractedScene, sceneMix);
                 col += caustic * _CausticColor.rgb;
                 col=lerp(col,_FoamColor.rgb,saturate(foam));
                 col=MixFog(col,i.fog);

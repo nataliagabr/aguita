@@ -1,0 +1,37 @@
+ETAPA 5 — REFRAÇÃO / DISTORÇÃO SOB A ÁGUA
+
+Arquivo principal: Assets/Shaders/CartoonPoolWater.shader
+
+Implementado:
+- distorção da imagem de objetos e cenário vistos através da superfície;
+- amostragem dupla da imagem de fundo para quebrar a aparência perfeitamente lisa;
+- padrão procedural em camadas, funcionando como uma textura animada;
+- intensidade da refração modulada pela profundidade;
+- tonalidade azul-ciano aplicada à imagem refratada.
+
+TEXTURAS E CORES
+Esta etapa usa padrões procedurais calculados pelo shader, não arquivos de imagem externos. Isso mantém o efeito ajustável e respeita a proposta inicial de não depender de imagens externas para os efeitos.
+Paleta de água: azul profundo (Deep Color), ciano/turquesa (Shallow Color), azul-claro (Surface Highlight) e ciano suave para a refração (Underwater Color Tint).
+
+CONTROLES DO MATERIAL
+- Refraction Distortion: intensidade do deslocamento. Comece em 0.018.
+- Refraction Strength: força do efeito. Comece em 0.72.
+- Refraction Texture Detail: densidade do padrão. Comece em 22.
+- Underwater Color Tint: tonalidade da imagem vista através da água. Comece em azul-ciano.
+- Tint Strength: força da coloração. Comece em 0.22.
+- Depth Fade: distância em que a refração ganha força. Comece em 1.4.
+
+CONFIGURAÇÃO NECESSÁRIA NO URP
+- Ative Opaque Texture no URP Asset/Renderer utilizado pela câmera.
+- Ative Depth Texture no URP Asset/Renderer utilizado pela câmera.
+- A câmera precisa renderizar objetos opacos antes da água transparente.
+- O efeito de refração é de tela; confira com objetos opacos posicionados sob a superfície.
+
+TESTE
+1. Coloque um objeto colorido sob a água.
+2. Compare Refraction Strength em 0 e 0.72.
+3. Aumente Refraction Distortion aos poucos se a distorção estiver discreta.
+4. Se a imagem de fundo não aparecer, confira Opaque Texture e a ordem/transparência do material.
+
+LIMITAÇÃO
+O shader ainda é HLSL/ShaderLab, não um Shader Graph nativo. A compilação e o efeito precisam ser verificados no Unity 6000.5.5f1. Não considero a etapa validada até esse teste.
