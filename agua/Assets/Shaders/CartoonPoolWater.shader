@@ -29,9 +29,9 @@ Shader "Custom/CartoonPoolWater_URP"
         _CausticColor("Caustic Light Color", Color) = (0.48,0.88,1,1)
         _IntersectionFoam("Intersection Foam Amount", Range(0,1)) = 0.85
         _ContactFoamColor("Contact Foam Color", Color) = (0.88,0.98,1,1)
-        _ContactFoamWidth("Contact Foam Edge Width", Range(0.005,0.15)) = 0.025
+        _ContactFoamWidth("Contact Foam Edge Width", Range(0.005,0.15)) = 0.018
         _ContactFoamSoftness("Contact Foam Edge Softness", Range(0.005,0.2)) = 0.055
-        _ContactFoamDepth("Contact Foam Depth Range", Range(0.05,1.5)) = 0.42
+        _ContactFoamDepth("Contact Foam Width / Depth Range", Range(0.05,1.5)) = 0.58
         _ContactFoamTextureScale("Contact Foam Texture Scale", Range(2,80)) = 34
         _ContactFoamBreakup("Contact Foam Breakup", Range(0,1)) = 0.62
         _ContactFoamSpeed("Contact Foam Drift Speed", Range(0,2)) = 0.28
@@ -216,19 +216,29 @@ Shader "Custom/CartoonPoolWater_URP"
                 float depthUp = LinearEyeDepth(SampleSceneDepth(saturate(screenUV + float2(0, depthPixel.y))), _ZBufferParams);
                 float depthEdge = max(max(abs(depthLeft - sceneDepth), abs(depthRight - sceneDepth)),
                                       max(abs(depthDown - sceneDepth), abs(depthUp - sceneDepth)));
+                // A espuma nasce na faixa em que a profundidade atrás da água
+                // muda de quase zero para água mais profunda: é a linha de contato
+                // entre a superfície e a geometria submersa.
+                float contactNearSurface = 1 - smoothstep(0.012, _ContactFoamDepth, depthGap);
                 float contactEdge = smoothstep(_ContactFoamWidth,
                                                 _ContactFoamWidth + _ContactFoamSoftness,
                                                 depthEdge);
-                float contactNearSurface = 1 - smoothstep(0.025, _ContactFoamDepth, depthGap);
+                // Combina a faixa de profundidade com a silhueta do objeto.
+                // O termo da faixa evita que a espuma desapareça em malhas suaves,
+                // enquanto o contorno reforça a borda junto a pedras e objetos.
+                float contactBand = contactNearSurface * max(0.42, contactEdge);
                 float contactTime = _Time.y * _ContactFoamSpeed;
                 float2 contactUV = uv * _ContactFoamTextureScale;
                 float contactNoiseA = noise21(contactUV + float2(contactTime * 0.3, -contactTime * 0.2));
                 float contactNoiseB = noise21(contactUV * 1.7 + float2(-contactTime * 0.16, contactTime * 0.24));
-                float contactNoise = contactNoiseA * 0.65 + contactNoiseB * 0.35;
-                float contactPattern = smoothstep(0.22 + _ContactFoamBreakup * 0.28,
-                                                   0.72 + _ContactFoamBreakup * 0.2,
+                float contactNoiseC = noise21(contactUV * 0.58 + float2(contactTime * 0.11, contactTime * 0.17));
+                float contactNoise = contactNoiseA * 0.48 + contactNoiseB * 0.34 + contactNoiseC * 0.18;
+                float contactPattern = smoothstep(0.28 + _ContactFoamBreakup * 0.18,
+                                                   0.78 + _ContactFoamBreakup * 0.12,
                                                    contactNoise);
-                float contact = contactEdge * contactNearSurface * lerp(1, contactPattern, _ContactFoamBreakup);
+                // Pequena pulsação para a espuma parecer viva, sem piscar.
+                float contactPulse = 0.88 + 0.12 * sin(_Time.y * 1.7 + contactNoise * 6.2831);
+                float contact = contactBand * lerp(1, contactPattern, _ContactFoamBreakup) * contactPulse;
 
                 float causticTime = _Time.y * _CausticSpeed;
                 float2 causticUV = uv * _CausticScale;
