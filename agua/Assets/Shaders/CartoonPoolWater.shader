@@ -11,6 +11,9 @@ Shader "Custom/CartoonPoolWater_URP"
         _WaveScale("Wave Scale", Range(1,40)) = 13
         _WaveSpeed("Wave Speed", Range(0,3)) = 0.65
         _WaveStrength("Wave Strength", Range(0,0.15)) = 0.035
+        _SecondaryWaveStrength("Secondary Wave Strength", Range(0,0.1)) = 0.018
+        _WaveDetail("Wave Detail", Range(0,2)) = 0.8
+        _WaveDirection("Wave Direction", Range(0,6.28318)) = 0.7
         _CausticScale("Caustic Scale", Range(1,30)) = 12
         _CausticStrength("Caustic Strength", Range(0,2)) = 0.65
         _FoamAmount("Wave Foam Amount", Range(0,1)) = 0.42
@@ -40,7 +43,8 @@ Shader "Custom/CartoonPoolWater_URP"
             CBUFFER_START(UnityPerMaterial)
             float4 _ShallowColor, _DeepColor, _SurfaceHighlight, _FoamColor;
             float _ColorVariation, _HighlightStrength;
-            float _WaveScale, _WaveSpeed, _WaveStrength, _CausticScale, _CausticStrength;
+            float _WaveScale, _WaveSpeed, _WaveStrength, _SecondaryWaveStrength, _WaveDetail, _WaveDirection;
+            float _CausticScale, _CausticStrength;
             float _FoamAmount, _IntersectionFoam, _Distortion, _Opacity;
             CBUFFER_END
 
@@ -54,14 +58,26 @@ Shader "Custom/CartoonPoolWater_URP"
                 return lerp(lerp(hash21(i),hash21(i+float2(1,0)),f.x),
                             lerp(hash21(i+float2(0,1)),hash21(i+1),f.x),f.y);
             }
+
+            // Camadas de ondas em direções diferentes para evitar movimento uniforme.
+            float waveHeight(float2 p, float time)
+            {
+                float2 dir1=float2(cos(_WaveDirection),sin(_WaveDirection));
+                float2 dir2=float2(cos(_WaveDirection+1.35),sin(_WaveDirection+1.35));
+                float2 dir3=float2(cos(_WaveDirection-0.9),sin(_WaveDirection-0.9));
+                float f=_WaveScale*0.12;
+                float a=sin(dot(p,dir1)*f+time)*_WaveStrength;
+                float b=sin(dot(p,dir2)*f*1.75-time*1.27)*_SecondaryWaveStrength;
+                float c=sin(dot(p,dir3)*f*2.6+time*0.73)*(_SecondaryWaveStrength*0.42);
+                return a+b+c;
+            }
+
             Varyings vert(Attributes v)
             {
                 Varyings o;
                 float3 p=v.positionOS.xyz;
                 float t=_Time.y*_WaveSpeed;
-                float w1=sin((p.x+p.z*0.7)*_WaveScale*0.12+t);
-                float w2=sin((p.z-p.x*0.45)*_WaveScale*0.17-t*1.3);
-                p.y+=(w1+w2)*_WaveStrength;
+                p.y+=waveHeight(p.xz,t);
                 VertexPositionInputs pos=GetVertexPositionInputs(p);
                 o.positionHCS=pos.positionCS; o.positionWS=pos.positionWS; o.uv=v.uv;
                 o.screenPos=ComputeScreenPos(pos.positionCS); o.fog=ComputeFogFactor(pos.positionCS.z);
@@ -71,9 +87,17 @@ Shader "Custom/CartoonPoolWater_URP"
             {
                 float2 uv=i.uv;
                 float t=_Time.y*_WaveSpeed;
+                float2 dir1=float2(cos(_WaveDirection),sin(_WaveDirection));
+                float2 dir2=float2(cos(_WaveDirection+1.35),sin(_WaveDirection+1.35));
+                float2 waveUV=uv*_WaveScale;
+                float waveA=sin(dot(waveUV,dir1)*0.72+t);
+                float waveB=sin(dot(waveUV,dir2)*1.18-t*1.27);
+                float waveC=sin(dot(waveUV,float2(-dir1.y,dir1.x))*1.65+t*0.73);
+                float waveSignal=waveA*0.52+waveB*0.31+waveC*0.17;
+                float ripple=waveSignal*0.5+0.5;
+
                 float n1=noise21(uv*_WaveScale+float2(t*0.22,-t*0.13));
                 float n2=noise21(uv*_WaveScale*1.8+float2(-t*0.17,t*0.21));
-                float ripple=sin((uv.x+uv.y*0.7)*_WaveScale*1.4+t)*0.5+0.5;
 
                 // Etapa 2: gradiente de profundidade estilizado e variação suave de cor.
                 float depthMask=saturate((uv.y*0.72+0.18)+(n1-0.5)*0.22);

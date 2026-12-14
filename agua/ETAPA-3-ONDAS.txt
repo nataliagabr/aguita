@@ -1,0 +1,25 @@
+ETAPA 3 — ONDAS E MOVIMENTO
+
+Arquivo: Assets/Shaders/CartoonPoolWater.shader
+
+Implementado nesta etapa:
+- três camadas de ondas senoidais combinadas;
+- direções diferentes para quebrar o padrão repetitivo;
+- movimento temporal contínuo;
+- controles de amplitude secundária, detalhe e direção principal.
+
+CONTROLES DO MATERIAL
+- Wave Scale: frequência/densidade das ondas. Comece em 13.
+- Wave Speed: velocidade. Comece em 0.65.
+- Wave Strength: altura da onda principal. Comece em 0.035.
+- Secondary Wave Strength: contribuição das ondas menores. Comece em 0.018.
+- Wave Direction: direção geral em radianos. Comece em 0.7.
+
+TESTE
+1. Abra o material que usa Custom/CartoonPoolWater_URP.
+2. Ajuste Wave Speed entre 0.4 e 0.9 e observe o movimento.
+3. Ajuste Wave Strength aos poucos; valores altos podem deformar demais o plano.
+4. Para deslocamento de vértices visível, use uma malha de água com subdivisões suficientes. Um Plane padrão tem subdivisões limitadas; se as ondas geométricas parecerem facetadas ou quase invisíveis, aumente a densidade da malha.
+
+LIMITAÇÃO IMPORTANTE
+O projeto ainda usa HLSL/ShaderLab. O requisito do professor é Shader Graph; esta etapa não substitui a criação do arquivo .shadergraph. A compilação e o resultado visual precisam ser conferidos no Unity 6000.5.5f1 antes de considerar a etapa validada.
