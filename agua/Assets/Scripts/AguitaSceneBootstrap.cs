@@ -63,7 +63,7 @@ public static class AguitaSceneBootstrap
         renderer.sharedMaterial = waterMat;
 
         MakePrimitive(root.transform, PrimitiveType.Cube, "Floating Wooden Object",
-            new Vector3(1.0f, 0.38f, 0.55f), new Vector3(1.65f, 0.24f, 1.15f),
+            new Vector3(1.0f, 0.20f, 0.55f), new Vector3(1.65f, 0.24f, 1.15f),
             new Color(0.62f, 0.34f, 0.12f), Quaternion.Euler(0, 24, 0));
         MakePrimitive(root.transform, PrimitiveType.Sphere, "Rock 1",
             new Vector3(2.7f, 0.42f, -2.7f), new Vector3(0.85f, 1.0f, 0.75f),
@@ -107,7 +107,7 @@ public static class AguitaSceneBootstrap
 
     static void CreateLifebuoy(Transform parent)
     {
-        var center = new Vector3(-1.25f, 0.32f, -0.8f);
+        var center = new Vector3(-1.25f, 0.20f, -0.8f);
         for (int i = 0; i < 12; i++)
         {
             float a = i * Mathf.PI * 2f / 12f;
