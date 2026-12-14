@@ -1,0 +1,67 @@
+ETAPA 8 — FINALIZAÇÃO E APRESENTAÇÃO
+
+Projeto
+- Engine: Unity 6 (6000.5.5f1).
+- Render Pipeline: Universal Render Pipeline (URP).
+- Shader: Custom/CartoonPoolWater_URP.
+- Arquivo principal: Assets/Shaders/CartoonPoolWater.shader.
+- Efeitos: gradiente de cor, ondas, caustics procedurais, refração, espuma nas cristas e espuma de contato.
+
+ABRIR O PROJETO
+1. Abra o Unity Hub.
+2. Selecione Add > Add project from disk.
+3. Escolha a pasta "agua" deste repositório.
+4. Abra usando Unity 6000.5.5f1.
+5. Aguarde a importação dos pacotes e dos assets.
+
+CONFIGURAÇÕES URP IMPORTANTES
+- Use um URP Asset e Renderer compatíveis com a câmera ativa.
+- Ative Depth Texture para a espuma de contato e o cálculo de profundidade.
+- Ative Opaque Texture para a refração da imagem de fundo.
+- Se o efeito não aparecer, confira se a câmera está usando o Renderer correto e se o material usa o shader Custom/CartoonPoolWater_URP.
+
+MATERIAL
+Crie um Material no Project e selecione o shader:
+Custom > CartoonPoolWater_URP
+
+Paleta recomendada
+- Água profunda: azul escuro.
+- Água rasa: turquesa.
+- Luz superficial e caustics: ciano claro.
+- Espuma: branco com sombra azul muito clara.
+
+AJUSTES INICIAIS SUGERIDOS
+- Wave Strength: 0.035
+- Secondary Wave Strength: 0.018
+- Wave Speed: 0.65
+- Caustic Strength: 0.65
+- Refraction Strength: 0.72
+- Foam Amount: 0.55
+- Intersection Foam Amount: 0.85
+
+MALHA DA ÁGUA
+A deformação de ondas é feita nos vértices. Use um Plane com subdivisões suficientes; um Plane padrão pouco subdividido pode não mostrar deslocamento geométrico suave. Os padrões de cor e espuma também dependem das UVs da malha.
+
+ROTEIRO DE DEMONSTRAÇÃO
+1. Mostre a água em movimento.
+2. Aproxime a câmera para mostrar as ondas e os detalhes de superfície.
+3. Mostre as linhas de caustics.
+4. Coloque/posicione um objeto parcialmente dentro da água para observar a refração e a espuma de contato.
+5. Altere no Inspector a intensidade das ondas, caustics e espuma para demonstrar os controles.
+
+VERIFICAÇÃO ANTES DA ENTREGA
+- Abra a cena e confirme que o material está atribuído à superfície da água.
+- Entre em Play Mode e observe a Console.
+- Verifique se não há erros de compilação do shader.
+- Confira se Depth Texture e Opaque Texture estão ativas.
+- Teste com um objeto que atravesse a superfície da água.
+- Faça capturas de tela ou uma gravação curta da execução real.
+
+LIMITAÇÕES E HONESTIDADE TÉCNICA
+Este repositório contém um shader HLSL/ShaderLab personalizado. Ele NÃO é um Shader Graph visual (.shadergraph).
+Os padrões de espuma e caustics são gerados proceduralmente; não há imagens externas de textura para importar.
+A implementação ainda precisa ser aberta e testada no Unity 6000.5.5f1. Este guia não representa uma validação de compilação ou de execução. Se a atividade exigir obrigatoriamente Shader Graph visual, será necessário converter/recriar os efeitos em nós do Shader Graph antes da entrega.
+
+ESTADO
+Etapas de implementação documentadas: 1 a 8.
+A etapa final só deve ser considerada validada depois de executar o projeto no Unity e verificar a Console e a cena.
