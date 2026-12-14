@@ -1,0 +1,33 @@
+ETAPA 6 — ESPUMA NAS CRISTAS DAS ONDAS
+
+Arquivo principal: Assets/Shaders/CartoonPoolWater.shader
+
+Implementado:
+- espuma concentrada nas partes altas das ondas, em vez de aparecer igualmente nos vales;
+- padrão procedural em duas escalas para quebrar as bordas e evitar faixas uniformes;
+- animação suave da textura da espuma;
+- variação entre branco de destaque e azul-ciano claro nas áreas de sombra.
+
+PALETA E TEXTURA
+- Foam Highlight: branco para as partes mais iluminadas.
+- Foam Shadow: azul-ciano muito claro para dar volume.
+- A textura é procedural, gerada com ruído em duas escalas; não depende de imagem externa.
+
+CONTROLES DO MATERIAL
+- Foam Amount: quantidade geral de espuma. Comece em 0.55.
+- Foam Crest Threshold: altura da onda necessária para formar espuma. Comece em 0.48.
+- Foam Edge Softness: suavidade da borda. Comece em 0.16.
+- Foam Texture Scale: tamanho dos detalhes. Comece em 26.
+- Foam Texture Breakup: irregularidade da espuma. Comece em 0.58.
+- Foam Drift Speed: velocidade do movimento. Comece em 0.32.
+- Foam Highlight / Foam Shadow: cores da espuma.
+
+AJUSTE VISUAL
+- Se houver espuma demais, aumente Foam Crest Threshold ou diminua Foam Amount.
+- Se a espuma parecer uma faixa lisa, aumente Foam Texture Breakup.
+- Se os detalhes ficarem pequenos demais, reduza Foam Texture Scale.
+- Se o branco estiver forte demais, escolha um branco levemente azulado em Foam Highlight.
+
+OBSERVAÇÃO
+O efeito é calculado proceduralmente no shader. A espuma de contato com objetos continua sendo tratada pelo controle Intersection Foam e será refinada na etapa seguinte.
+O projeto continua em HLSL/ShaderLab, não em Shader Graph nativo. É necessário testar a compilação e o visual no Unity 6000.5.5f1.

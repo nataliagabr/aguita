@@ -7,7 +7,14 @@ Shader "Custom/CartoonPoolWater_URP"
         _SurfaceHighlight("Surface Highlight", Color) = (0.48,0.92,0.96,1)
         _ColorVariation("Color Variation", Range(0,1)) = 0.72
         _HighlightStrength("Highlight Strength", Range(0,1)) = 0.18
-        _FoamColor("Foam", Color) = (1,1,1,1)
+        _FoamColor("Foam Highlight", Color) = (1,1,1,1)
+        _FoamShadowColor("Foam Shadow", Color) = (0.62,0.88,0.91,1)
+        _FoamAmount("Wave Foam Amount", Range(0,1)) = 0.55
+        _FoamThreshold("Foam Crest Threshold", Range(0,0.95)) = 0.48
+        _FoamSoftness("Foam Edge Softness", Range(0.01,0.5)) = 0.16
+        _FoamTextureScale("Foam Texture Scale", Range(2,60)) = 26
+        _FoamBreakup("Foam Texture Breakup", Range(0,1)) = 0.58
+        _FoamSpeed("Foam Drift Speed", Range(0,2)) = 0.32
         _WaveScale("Wave Scale", Range(1,40)) = 13
         _WaveSpeed("Wave Speed", Range(0,3)) = 0.65
         _WaveStrength("Wave Strength", Range(0,0.15)) = 0.035
@@ -20,7 +27,6 @@ Shader "Custom/CartoonPoolWater_URP"
         _CausticWidth("Caustic Line Width", Range(0.01,0.3)) = 0.075
         _CausticSoftness("Caustic Softness", Range(0.01,0.4)) = 0.12
         _CausticColor("Caustic Light Color", Color) = (0.48,0.88,1,1)
-        _FoamAmount("Wave Foam Amount", Range(0,1)) = 0.42
         _IntersectionFoam("Intersection Foam", Range(0,1)) = 0.8
         _Distortion("Refraction Distortion", Range(0,0.08)) = 0.018
         _RefractionStrength("Refraction Strength", Range(0,1)) = 0.72
@@ -50,13 +56,14 @@ Shader "Custom/CartoonPoolWater_URP"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-            float4 _ShallowColor, _DeepColor, _SurfaceHighlight, _FoamColor;
+            float4 _ShallowColor, _DeepColor, _SurfaceHighlight, _FoamColor, _FoamShadowColor;
             float _ColorVariation, _HighlightStrength;
             float _WaveScale, _WaveSpeed, _WaveStrength, _SecondaryWaveStrength, _WaveDetail, _WaveDirection;
             float4 _CausticColor;
             float _CausticScale, _CausticStrength, _CausticSpeed, _CausticWidth, _CausticSoftness;
             float4 _RefractionTint;
-            float _FoamAmount, _IntersectionFoam, _Distortion, _Opacity;
+            float _FoamAmount, _FoamThreshold, _FoamSoftness, _FoamTextureScale, _FoamBreakup, _FoamSpeed;
+            float _IntersectionFoam, _Distortion, _Opacity;
             float _RefractionStrength, _RefractionDetail, _RefractionTintStrength, _RefractionDepthFade;
             CBUFFER_END
 
@@ -198,14 +205,28 @@ Shader "Custom/CartoonPoolWater_URP"
                 causticUV += float2(n1 - 0.5, n2 - 0.5) * 0.42;
                 float caustic = causticNetwork(causticUV, causticTime) * _CausticStrength;
 
-                float crest=pow(saturate(abs(ripple-0.5)*2.0),5);
-                float foam=saturate((crest-0.55)*3.0)*_FoamAmount;
-                foam=max(foam,contact*_IntersectionFoam);
+                // Espuma nas cristas: considera apenas a parte alta da onda,
+                // com bordas quebradas por um padrão procedural animado.
+                float foamTime = _Time.y * _FoamSpeed;
+                float2 foamUV = uv * _FoamTextureScale;
+                float foamNoiseA = noise21(foamUV + float2(foamTime * 0.35, -foamTime * 0.22));
+                float foamNoiseB = noise21(foamUV * 1.9 + float2(-foamTime * 0.18, foamTime * 0.29));
+                float foamTexture = foamNoiseA * 0.68 + foamNoiseB * 0.32;
+                float crestSignal = waveSignal + (foamTexture - 0.5) * _FoamBreakup;
+                float crestFoam = smoothstep(_FoamThreshold,
+                                             _FoamThreshold + _FoamSoftness,
+                                             crestSignal);
+                crestFoam *= smoothstep(0.05, 0.45, waveSignal + 0.25);
+                float foam = crestFoam * _FoamAmount;
+                foam = max(foam, contact * _IntersectionFoam);
+
+                float foamTextureDetail = saturate((foamTexture - 0.34) * 1.8);
+                float3 foamTint = lerp(_FoamShadowColor.rgb, _FoamColor.rgb, foamTextureDetail);
 
                 float sceneMix = saturate(0.12 + refractionMask * 0.62);
                 float3 col = lerp(water, refractedScene, sceneMix);
                 col += caustic * _CausticColor.rgb;
-                col=lerp(col,_FoamColor.rgb,saturate(foam));
+                col=lerp(col,foamTint,saturate(foam));
                 col=MixFog(col,i.fog);
                 return half4(col,_Opacity);
             }
