@@ -16,6 +16,10 @@ Shader "Custom/CartoonPoolWater_URP"
         _WaveDirection("Wave Direction", Range(0,6.28318)) = 0.7
         _CausticScale("Caustic Scale", Range(1,30)) = 12
         _CausticStrength("Caustic Strength", Range(0,2)) = 0.65
+        _CausticSpeed("Caustic Speed", Range(0,3)) = 0.55
+        _CausticWidth("Caustic Line Width", Range(0.01,0.3)) = 0.075
+        _CausticSoftness("Caustic Softness", Range(0.01,0.4)) = 0.12
+        _CausticColor("Caustic Light Color", Color) = (0.48,0.88,1,1)
         _FoamAmount("Wave Foam Amount", Range(0,1)) = 0.42
         _IntersectionFoam("Intersection Foam", Range(0,1)) = 0.8
         _Distortion("Refraction Distortion", Range(0,0.08)) = 0.018
@@ -44,7 +48,8 @@ Shader "Custom/CartoonPoolWater_URP"
             float4 _ShallowColor, _DeepColor, _SurfaceHighlight, _FoamColor;
             float _ColorVariation, _HighlightStrength;
             float _WaveScale, _WaveSpeed, _WaveStrength, _SecondaryWaveStrength, _WaveDetail, _WaveDirection;
-            float _CausticScale, _CausticStrength;
+            float4 _CausticColor;
+            float _CausticScale, _CausticStrength, _CausticSpeed, _CausticWidth, _CausticSoftness;
             float _FoamAmount, _IntersectionFoam, _Distortion, _Opacity;
             CBUFFER_END
 
@@ -70,6 +75,52 @@ Shader "Custom/CartoonPoolWater_URP"
                 float b=sin(dot(p,dir2)*f*1.75-time*1.27)*_SecondaryWaveStrength;
                 float c=sin(dot(p,dir3)*f*2.6+time*0.73)*(_SecondaryWaveStrength*0.42);
                 return a+b+c;
+            }
+
+            // Rede de caustics procedural: bordas entre células de Voronoi animadas.
+            // O resultado cria linhas de luz irregulares, em vez de manchas de ruído.
+            float causticNetwork(float2 p, float time)
+            {
+                float2 cell = floor(p);
+                float2 local = frac(p);
+                float nearest = 10.0;
+                float secondNearest = 10.0;
+
+                [unroll]
+                for (int y = -1; y <= 1; y++)
+                {
+                    [unroll]
+                    for (int x = -1; x <= 1; x++)
+                    {
+                        float2 neighbor = float2(x, y);
+                        float2 id = cell + neighbor;
+                        float2 randomPoint = float2(
+                            hash21(id + 17.13),
+                            hash21(id + 43.71)
+                        );
+                        float2 drift = 0.12 * float2(
+                            sin(time + hash21(id + 5.2) * 6.2831),
+                            cos(time * 0.83 + hash21(id + 9.8) * 6.2831)
+                        );
+                        float distanceToPoint = length(neighbor + randomPoint + drift - local);
+
+                        if (distanceToPoint < nearest)
+                        {
+                            secondNearest = nearest;
+                            nearest = distanceToPoint;
+                        }
+                        else if (distanceToPoint < secondNearest)
+                        {
+                            secondNearest = distanceToPoint;
+                        }
+                    }
+                }
+
+                float edge = secondNearest - nearest;
+                float lines = 1.0 - smoothstep(_CausticWidth,
+                                               _CausticWidth + _CausticSoftness,
+                                               edge);
+                return pow(saturate(lines), 2.2);
             }
 
             Varyings vert(Attributes v)
@@ -114,16 +165,18 @@ Shader "Custom/CartoonPoolWater_URP"
                 float depthGap=max(0,sceneDepth-surfaceDepth);
                 float contact=1-smoothstep(0.015,0.22,depthGap);
 
-                float ca1=noise21(uv*_CausticScale+float2(t*0.25,-t*0.18));
-                float ca2=noise21(uv*_CausticScale*1.7+float2(-t*0.2,t*0.27));
-                float caustic=pow(saturate(1-abs(ca1-ca2)*3.2),5)*_CausticStrength;
+                float causticTime = _Time.y * _CausticSpeed;
+                float2 causticUV = uv * _CausticScale;
+                causticUV += float2(causticTime * 0.18, -causticTime * 0.13);
+                causticUV += float2(n1 - 0.5, n2 - 0.5) * 0.42;
+                float caustic = causticNetwork(causticUV, causticTime) * _CausticStrength;
 
                 float crest=pow(saturate(abs(ripple-0.5)*2.0),5);
                 float foam=saturate((crest-0.55)*3.0)*_FoamAmount;
                 foam=max(foam,contact*_IntersectionFoam);
 
                 float3 col=lerp(water,scene,0.16);
-                col+=caustic*float3(0.42,0.75,0.9);
+                col += caustic * _CausticColor.rgb;
                 col=lerp(col,_FoamColor.rgb,saturate(foam));
                 col=MixFog(col,i.fog);
                 return half4(col,_Opacity);
