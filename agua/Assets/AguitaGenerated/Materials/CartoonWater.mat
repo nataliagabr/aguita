@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: CartoonWater
+  m_Shader: {fileID: 4800000, guid: 7d21b9a8d7b54b0b9d1f2c3a4e5f6071, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _CausticScale: 12
+    - _CausticSoftness: 0.12
+    - _CausticSpeed: 0.55
+    - _CausticStrength: 0.65
+    - _CausticWidth: 0.075
+    - _ColorVariation: 0.72
+    - _ContactFoamBreakup: 0.62
+    - _ContactFoamDepth: 0.42
+    - _ContactFoamSoftness: 0.055
+    - _ContactFoamSpeed: 0.28
+    - _ContactFoamTextureScale: 34
+    - _ContactFoamWidth: 0.025
+    - _Distortion: 0.018
+    - _FoamAmount: 0.55
+    - _FoamBreakup: 0.58
+    - _FoamSoftness: 0.16
+    - _FoamSpeed: 0.32
+    - _FoamTextureScale: 26
+    - _FoamThreshold: 0.48
+    - _HighlightStrength: 0.18
+    - _IntersectionFoam: 0.85
+    - _Opacity: 0.96
+    - _RefractionDepthFade: 1.4
+    - _RefractionDetail: 22
+    - _RefractionStrength: 0.72
+    - _RefractionTintStrength: 0.22
+    - _SecondaryWaveStrength: 0.018
+    - _WaveDetail: 0.8
+    - _WaveDirection: 0.7
+    - _WaveScale: 13
+    - _WaveSpeed: 0.65
+    - _WaveStrength: 0.035
+    m_Colors:
+    - _CausticColor: {r: 0.47999996, g: 0.88, b: 1, a: 1}
+    - _ContactFoamColor: {r: 0.88, g: 0.97999996, b: 1, a: 1}
+    - _DeepColor: {r: 0.035, g: 0.21999997, b: 0.47999996, a: 1}
+    - _FoamColor: {r: 1, g: 1, b: 1, a: 1}
+    - _FoamShadowColor: {r: 0.62, g: 0.88, b: 0.91, a: 1}
+    - _RefractionTint: {r: 0.31999996, g: 0.78, b: 0.88, a: 1}
+    - _ShallowColor: {r: 0.17999998, g: 0.78, b: 0.82, a: 1}
+    - _SurfaceHighlight: {r: 0.47999996, g: 0.92, b: 0.96, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
